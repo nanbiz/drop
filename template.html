@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Drop</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --line: #e3e5e9; --text: #16181d; --muted: #6b7280;
+    --accent: #2563eb; --accent-soft: #e8efff; --ok: #16a34a; --bad: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111317; --card: #1a1d23; --line: #2b2f37; --text: #eceef2; --muted: #9097a3; --accent: #4f8bff; --accent-soft: #1d2a45; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { width: min(520px, calc(100vw - 32px)); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  [hidden] { display: none !important; }
+
+  #lock { display: flex; gap: 8px; align-items: center; }
+  #lock .field { flex: 1; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+  #lock .field:focus-within { border-color: var(--accent); }
+  #lock.wrong .field { border-color: var(--bad); color: var(--bad); animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  #lock input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+  button { height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+
+  #zone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 16px; border: 2px dashed var(--line); border-radius: 12px; color: var(--muted); cursor: pointer; text-align: center; }
+  #zone svg { width: 32px; height: 32px; color: var(--accent); }
+  #zone:hover, #zone.over { border-color: var(--accent); background: var(--accent-soft); }
+  #zone strong { color: var(--text); font-weight: 600; }
+
+  #files { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+  #files:empty { display: none; }
+  .item { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .item > svg:first-child { color: var(--muted); grid-row: span 2; }
+  .line { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+  .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .size { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .state { grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border: 0; padding: 0; border-radius: 50%; background: none; color: var(--muted); }
+  .bar { grid-column: 2; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .item.done .bar i { background: var(--ok); }
+  .item.done .state { color: var(--ok); }
+  .item.failed .bar i { background: var(--bad); }
+  .item.failed .state { color: var(--bad); cursor: pointer; }
+  .item.failed .state:hover { background: var(--accent-soft); }
+  .item.sending .state svg { animation: spin 1s linear infinite; color: var(--accent); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <form id="lock">
+    <label class="field">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>
+      <input id="passcode" type="password" placeholder="Passcode" autocomplete="current-password" autofocus>
+    </label>
+    <button>Unlock</button>
+  </form>
+  <section id="send" hidden>
+    <label id="zone">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+      <span><strong>Drop files here</strong> or click to choose</span>
+      <input id="picker" type="file" multiple hidden>
+    </label>
+    <ul id="files"></ul>
+  </section>
+</main>
+<template id="row">
+  <li class="item">
+    <svg viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></svg>
+    <div class="line"><span class="name"></span><span class="size"></span></div>
+    <button class="state" type="button" tabindex="-1"></button>
+    <div class="bar"><i></i></div>
+  </li>
+</template>
+<script>
+// The GitHub key that may write to the inbox repo and nothing else, encrypted
+// with the passcode (PBKDF2-SHA-256, AES-GCM). Files are stored there as blobs
+// and committed together with a manifest; the home server collects and removes
+// them. GitHub ends a request that runs for much more than half a minute
+// (answering 401 or 422), so each part is as large as the speed measured so far
+// sends in PART_SECONDS, within PART_MIN and PART_MAX.
+const SEALED = __SEALED__;
+const REPO = 'https://api.github.com/repos/nanbiz/drop-inbox';
+const MIB = 1024 * 1024;
+const PART_FIRST = 4 * MIB;
+const PART_MIN = MIB;
+const PART_MAX = 24 * MIB;
+const PART_SECONDS = 20;
+const PART_TRIES = 3;
+const ICONS = {
+  sending: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>',
+  done: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  failed: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>',
+};
+const $ = (id) => document.getElementById(id);
+const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+let token = null;
+
+async function unseal(passcode) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(passcode), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(SEALED.salt), iterations: SEALED.iterations, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(SEALED.iv) }, key, bytes(SEALED.data));
+  return new TextDecoder().decode(plain);
+}
+
+async function unlock(passcode, remember) {
+  try {
+    token = await unseal(passcode);
+  } catch {
+    $('lock').classList.remove('wrong');
+    void $('lock').offsetWidth;
+    $('lock').classList.add('wrong');
+    return;
+  }
+  if (remember) localStorage.setItem('drop-passcode', passcode);
+  $('lock').hidden = true;
+  $('send').hidden = false;
+}
+
+$('lock').addEventListener('submit', (event) => {
+  event.preventDefault();
+  unlock($('passcode').value, true);
+});
+$('passcode').addEventListener('input', () => $('lock').classList.remove('wrong'));
+const saved = localStorage.getItem('drop-passcode');
+if (saved) unseal(saved).then(() => unlock(saved, false), () => localStorage.removeItem('drop-passcode'));
+
+async function api(method, path, body) {
+  const response = await fetch(REPO + path, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  if (!response.ok) throw Object.assign(new Error(`${method} ${path}: ${response.status}`), { status: response.status });
+  return response.json();
+}
+
+// A blob goes up with XHR, the one request that reports its upload progress.
+function sendBlob(base64, onProgress) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', `${REPO}/git/blobs`);
+    request.setRequestHeader('Authorization', `Bearer ${token}`);
+    request.setRequestHeader('Accept', 'application/vnd.github+json');
+    request.setRequestHeader('Content-Type', 'application/json');
+    request.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
+    request.onload = () => request.status === 201 ? resolve(JSON.parse(request.responseText).sha) : reject(new Error(`blob: ${request.status}`));
+    request.onerror = () => reject(new Error('blob: network'));
+    request.send(JSON.stringify({ content: base64, encoding: 'base64' }));
+  });
+}
+
+function readBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(',') + 1));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+// The upload's files join the branch in one commit; one that another upload
+// or the server's clean-up beat to the branch is made again on top of it.
+async function commit(entries, message) {
+  for (let attempt = 0; ; attempt++) {
+    const head = await api('GET', '/git/ref/heads/main');
+    const parent = await api('GET', `/git/commits/${head.object.sha}`);
+    const tree = await api('POST', '/git/trees', { base_tree: parent.tree.sha, tree: entries });
+    const made = await api('POST', '/git/commits', { message, tree: tree.sha, parents: [parent.sha] });
+    try {
+      return await api('PATCH', '/git/refs/heads/main', { sha: made.sha, force: false });
+    } catch (error) {
+      if (error.status !== 422 || attempt === 5) throw error;
+    }
+  }
+}
+
+async function send(file, row) {
+  const bar = row.querySelector('.bar i');
+  const state = row.querySelector('.state');
+  row.className = 'item sending';
+  state.innerHTML = ICONS.sending;
+  state.onclick = null;
+  try {
+    const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${Math.random().toString(36).slice(2, 8)}`;
+    const parts = [];
+    let offset = 0;
+    let size = PART_FIRST;
+    let failures = 0;
+    while (offset < file.size) {
+      const slice = file.slice(offset, Math.min(file.size, offset + size));
+      const started = performance.now();
+      let sha;
+      try {
+        sha = await sendBlob(await readBase64(slice), (share) => {
+          bar.style.width = `${((offset + share * slice.size) / file.size) * 97}%`;
+        });
+      } catch (error) {
+        // A part that failed goes again at half the size.
+        if (++failures === PART_TRIES) throw error;
+        size = Math.max(PART_MIN, Math.round(size / 2));
+        continue;
+      }
+      failures = 0;
+      const rate = slice.size / Math.max((performance.now() - started) / 1000, 0.1);
+      size = Math.round(Math.min(PART_MAX, Math.max(PART_MIN, rate * PART_SECONDS)));
+      parts.push({ sha, size: slice.size });
+      offset += slice.size;
+    }
+    const manifest = { name: file.name, size: file.size, type: file.type, sent: new Date().toISOString(), parts };
+    const manifestSha = await sendBlob(btoa(unescape(encodeURIComponent(JSON.stringify(manifest)))), () => {});
+    await commit([
+      ...parts.map((part, index) => ({ path: `${id}/part-${String(index + 1).padStart(4, '0')}`, mode: '100644', type: 'blob', sha: part.sha })),
+      { path: `${id}/manifest.json`, mode: '100644', type: 'blob', sha: manifestSha },
+    ], id);
+    bar.style.width = '100%';
+    row.className = 'item done';
+    state.innerHTML = ICONS.done;
+  } catch (error) {
+    console.error(error);
+    row.className = 'item failed';
+    state.innerHTML = ICONS.failed;
+    state.onclick = () => queue(() => send(file, row));
+  }
+}
+
+let chain = Promise.resolve();
+const queue = (job) => { chain = chain.then(job); };
+
+function add(files) {
+  for (const file of files) {
+    const row = $('row').content.firstElementChild.cloneNode(true);
+    row.querySelector('.name').textContent = file.name;
+    row.querySelector('.size').textContent = file.size >= 1e9 ? `${(file.size / 1e9).toFixed(1)} GB` : file.size >= 1e6 ? `${(file.size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1e3))} KB`;
+    $('files').append(row);
+    queue(() => send(file, row));
+  }
+}
+
+$('picker').addEventListener('change', (event) => { add(event.target.files); event.target.value = ''; });
+const zone = $('zone');
+zone.addEventListener('dragover', (event) => { event.preventDefault(); zone.classList.add('over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+zone.addEventListener('drop', (event) => { event.preventDefault(); zone.classList.remove('over'); add(event.dataTransfer.files); });
+</script>
+</body>
+</html>
